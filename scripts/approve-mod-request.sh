@@ -259,10 +259,8 @@ reopen_rolled_back() {
 marker="<!-- mr-approved sha256=$hash -->"
 comment="$marker
 
-Approved the bound content of this request (sha256 \`${hash:0:12}…\`): the three
-selections, target_version, next_update, diff_state, supersedes, and every
-payload (diff + message). Editing any of those voids this approval and needs a
-new one; \`summary\` and \`evidence\` are free text and do not affect the hash."
+Approved (sha256 \`${hash:0:12}…\`). Editing any field except \`summary\` and
+\`evidence\` breaks the hash and voids this approval."
 
 if [ "$dry_run" -eq 1 ]; then
   printf 'repo:   %s\nissue:  #%s\ndiff_state: %s\nsupersedes: %s\nsha256: %s\n\n' \
