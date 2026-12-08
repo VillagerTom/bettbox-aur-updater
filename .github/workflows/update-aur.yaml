@@ -84,7 +84,7 @@ jobs:
         # same makepkg/sed/awk the package will be built with (lilac-style).
         # nodejs is required by JavaScript Actions (actions/checkout) in an
         # Actions container job. nvchecker resolves the channel targets,
-        # pacman-contrib carries updpkgsums; python runs the
+        # pacman provides vercmp, pacman-contrib carries updpkgsums; python runs the
         # mod-request scripts; github-cli reads and records the issues.
         # A full system upgrade in the same transaction is mandatory: the
         # rolling repos move ahead of the base image, and installing packages
@@ -242,6 +242,33 @@ jobs:
           fi
           echo "Source cache names: $(wc -l < /tmp/aur-cache-names.txt) entries, one URL each"
 
+          # Keep subject selection separate from the per-package body.  Read
+          # the original versions before the loop changes any PKGBUILD.
+          inconsistent=false
+          in_stable=false
+          in_pre=false
+          [ "$(awk '$1 !~ /-pre/ {print $2}' /tmp/aur-targets.txt | sort -u | wc -l)" -gt 1 ] &&
+            in_stable=true
+          [ "$(awk '$1 ~ /-pre/ {print $2}' /tmp/aur-targets.txt | sort -u | wc -l)" -gt 1 ] &&
+            in_pre=true
+          if $in_stable && $in_pre; then
+            inconsistent=both
+          elif $in_stable; then
+            inconsistent=stable
+          elif $in_pre; then
+            inconsistent=pre
+          fi
+          echo "inconsistent=$inconsistent" >> "$GITHUB_OUTPUT"
+
+          # Arch ordering puts a formal release above its same-numbered pre.
+          top_tag=""
+          while read -r _pkg _current target; do
+            if [ -z "$top_tag" ] || [ "$(vercmp "$target" "$top_tag")" -gt 0 ]; then
+              top_tag="$target"
+            fi
+          done < /tmp/aur-targets.txt
+          echo "version=$top_tag" >> "$GITHUB_OUTPUT"
+
           # Versions come from the targets resolved above; what a live request
           # does to a package comes from the script's own decision, read below.
           force=${FORCE:-false}
@@ -254,6 +281,9 @@ jobs:
           # row, so a version bump, a force hash refresh and a request-only
           # pkgrel bump all reach the parent history in the same shape.
           : > /tmp/aur-committed.txt
+          # Request-only subjects name the request's base release, not the
+          # individual channel's pkgver.  Only committed packages belong here.
+          : > /tmp/aur-mod-requests.txt
 
           # --- Let the script decide and apply ------------------------------
           # One call does the whole judgement: it lists the live requests (open,
@@ -468,6 +498,10 @@ jobs:
                 new_full="$(sed -n 's/^pkgver=//p' PKGBUILD)-$(sed -n 's/^pkgrel=//p' PKGBUILD)"
                 printf '%s\t%s\t%s\t%s\n' "$pkgname" "$old_full" "$new_full" "$mr_issue" \
                   >> /tmp/aur-committed.txt
+                if [ -n "$mr_issue" ]; then
+                  printf '%s\t%s\t%s\n' "$mr_issue" "${mr_base_of[$mr_issue]}" "$pkgname" \
+                    >> /tmp/aur-mod-requests.txt
+                fi
                 GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts" git push origin HEAD:master
               fi
               # The record is written once per issue after the loop: it may only
@@ -658,17 +692,48 @@ jobs:
         id: pointer
         if: steps.check.outputs.worked == 'true' && env.DRY_RUN != 'true'
         env:
+          VERSION: ${{ steps.check.outputs.version }}
+          INCONSISTENT: ${{ steps.check.outputs.inconsistent }}
           GIT_NAME: ${{ secrets.GIT_NAME }}
           GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
         run: |
           set -euo pipefail
+          # Preserve the run-level subject; package rows are the body, never
+          # the first paragraph (which Git treats as the subject).
+          if [ "${FORCE:-false}" = "true" ]; then
+            subject="fix: force update source hashes of v${VERSION}"
+          elif awk -F'\t' '
+            { old=$2; new=$3; sub(/-[^-]*$/, "", old); sub(/-[^-]*$/, "", new)
+              if (old != new) moved=1 }
+            END { exit !moved }
+          ' /tmp/aur-committed.txt; then
+            case "${INCONSISTENT:-false}" in
+              stable|pre) subject="fix: sync all packages to v${VERSION} in $INCONSISTENT channel" ;;
+              both)       subject="fix: sync all packages to v${VERSION}" ;;
+              *)          subject="Update to v${VERSION}" ;;
+            esac
+          else
+            mapfile -t mr_issues < <(cut -f1 /tmp/aur-mod-requests.txt | sort -un)
+            mapfile -t mr_versions < <(cut -f2 /tmp/aur-mod-requests.txt | sort -u)
+            mapfile -t mr_pkgs < <(cut -f3 /tmp/aur-mod-requests.txt | sort -u)
+            list=$(printf '#%s, ' "${mr_issues[@]}")
+            list=${list%, }
+            if [ "${#mr_issues[@]}" -eq 1 ] && [ "${#mr_pkgs[@]}" -eq 1 ] &&
+              [ "${#mr_versions[@]}" -eq 1 ]; then
+              subject="fix(${mr_pkgs[0]}): apply mod request #${mr_issues[0]} at v${mr_versions[0]}"
+            elif [ "${#mr_versions[@]}" -eq 1 ]; then
+              subject="fix: apply mod requests ${list} at v${mr_versions[0]}"
+            else
+              subject="fix: apply mod requests ${list}"
+            fi
+          fi
           # One line per package this run committed, in loop order.  Version
           # moves and request applications render as a single row --
           # "<pkg>: <old>-<rel> -> <new>-<rel>", plus the request that carried
           # the change when one was applied -- so a version bump, a force hash
           # refresh and a request-only pkgrel bump all land in the same shape
           # and the lines themselves say which packages moved and to what.
-          : > /tmp/aur-commit-msg.txt
+          printf '%s\n\n' "$subject" > /tmp/aur-commit-msg.txt
           while IFS=$'\t' read -r pkgname old_full new_full mr_issue; do
             line="${pkgname}: ${old_full} -> ${new_full}"
             if [ -n "$mr_issue" ]; then
