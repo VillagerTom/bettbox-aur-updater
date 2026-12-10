@@ -1,4 +1,4 @@
-name: Update AUR packages (approval)
+name: Apply approved mod request
 run-name: "Update AUR packages for mod request #${{ github.event.issue.number }}"
 
 # The issue trigger lives here and only here.  `issue_comment` starts a run for

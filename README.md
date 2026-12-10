@@ -45,9 +45,9 @@ AUR 包以 git 子模块形式托管在 `aur/*/` 目录下，分 **stable / pre 
 | `schedule`（每天 4:30 / 16:30 UTC） | 例行检查上游发版 |
 | `workflow_dispatch` | 手动运行，可传 `force` / `dry_run` |
 | `repository_dispatch`（`bettbox-release`） | [Bettbox](https://github.com/appshubcc/Bettbox) 发版流程 |
-| `workflow_call` | 由 [`update-aur-approval.yaml`](.github/workflows/update-aur-approval.yaml) 在批准 mod request 时调用 |
+| `workflow_call` | 由 [`mod-request-approval.yaml`](.github/workflows/mod-request-approval.yaml) 在批准 mod request 时调用 |
 
-[`update-aur-approval.yaml`](.github/workflows/update-aur-approval.yaml) 是 issue 评论的唯一入口：批准评论先过一次内联预检（读请求与子模块里的已发布版本，判「现在落地会不会有变化」），只有会落地才调用同样的管道；每次运行还会清掉之前的空跑，只留下真正动过包的记录。
+[`mod-request-approval.yaml`](.github/workflows/mod-request-approval.yaml) 是 issue 评论的唯一入口：批准评论先过一次内联预检（读请求与子模块里的已发布版本，判「现在落地会不会有变化」），只有会落地才调用同样的管道；每次运行还会清掉之前的空跑，只留下真正动过包的记录。
 
 一次运行做完解析、落地与父指针更新。`force` 绕过版本判定、版本不变也提 `pkgrel`（用于刷新 checksum），`dry_run` 只预览。
 

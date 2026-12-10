@@ -19,7 +19,7 @@ on:
   repository_dispatch:
     types: [bettbox-release]
   # The issue trigger is not here: an approval runs this same pipeline through
-  # update-aur-approval.yaml, which is the only entry point for comments (and
+  # mod-request-approval.yaml, which is the only entry point for comments (and
   # prunes its own runs, which this one must not -- its history is the schedule).
   workflow_call:
     inputs:
@@ -48,7 +48,7 @@ on:
 
 permissions: {}
 
-# The group lives on the job, not on the workflow: update-aur-approval.yaml
+# The group lives on the job, not on the workflow: mod-request-approval.yaml
 # calls this file, and job-level concurrency is what a called workflow is
 # documented to share with its caller.  One key therefore serializes every run
 # -- scheduled, dispatched and approved -- and no file declares a second one
@@ -669,7 +669,7 @@ jobs:
           # The verdict, in the one form the next run can read back:
           # annotations are the only part of a finished run the API exposes
           # (the step summary is UI only).  `applied=N` is the contract
-          # update-aur-approval.yaml's prune sweep consumes -- N > 0 keeps the
+          # mod-request-approval.yaml's prune sweep consumes -- N > 0 keeps the
           # row, 0 marks it a no-op -- and the reason rides along for a reader.
           if [ "${APPROVAL:-false}" = "true" ]; then
             if [ "$applied_count" -eq 0 ]; then
