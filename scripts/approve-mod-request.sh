@@ -8,8 +8,8 @@
 # What `approve` does, in this order:
 #   1. fetch the issue as it is right now and refuse anything that is not open
 #      with a body that is a mod request,
-#   2. validate its body with the format script (an invalid body is never
-#      approved),
+#   2. validate its body with the format script and refuse a target_version
+#      below any covered package's current release version,
 #   3. refuse while another approved request shares a package with this one
 #      (whatever its version or diff state), unless
 #      this body declares it in `supersedes` -- in which case the declared issue
@@ -89,7 +89,7 @@ esac
 
 # Without this, a missing tool surfaces as a misleading failure further down
 # (no python3 reads as "does not pass the format check", no git as "no origin").
-for tool in git gh jq python3 ssh-keygen; do
+for tool in git gh jq python3 ssh-keygen vercmp; do
   command -v "$tool" > /dev/null || die "missing required tool: $tool"
 done
 
@@ -167,6 +167,22 @@ hash=$(python3 "$fmt" --root "$root" hash -f "$body")
 state=$(python3 "$fmt" --root "$root" parse -f "$body" | jq -r .diff_state)
 target=$(python3 "$fmt" --root "$root" target -f "$body")
 [ -n "$target" ] || die "issue #$issue has no target_version; nothing was approved"
+
+# A request cannot be approved as a backport: AUR has no older branch to apply
+# it to. Compare release versions so pre builds (e.g. 1.20.0pre1) share the
+# same target_version base as their formal release.
+base_of() { printf '%s\n' "$1" | sed -E 's/pre[0-9]+$//'; }
+while IFS= read -r pkg; do
+  [ -n "$pkg" ] || continue
+  pkgbuild="$root/aur/$pkg/PKGBUILD"
+  [ -f "$pkgbuild" ] || die "cannot read current package version: $pkgbuild; nothing was approved"
+  current=$(sed -n 's/^pkgver=//p' "$pkgbuild" | head -n 1)
+  [ -n "$current" ] || die "cannot read pkgver from $pkgbuild; nothing was approved"
+  current_base=$(base_of "$current")
+  if [ "$(vercmp "$target" "$current_base")" -lt 0 ]; then
+    die "target_version $target is below $pkg's current release version $current_base; nothing was approved"
+  fi
+done < <(python3 "$fmt" --root "$root" resolve -f "$body")
 
 # --- one live request per package set ---------------------------------------
 # The rules live in `mod-request.py gate`: a `supersedes` that
