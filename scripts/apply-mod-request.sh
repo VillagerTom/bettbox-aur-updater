@@ -16,6 +16,10 @@
 #
 #   #mr-body <issue> <sha256>   the body it gated: the caller re-reads the body
 #                               to sign the record and checks this hash
+#   #mr-live <issue> <version> <diff_state> <next_update>
+#                               one row per live request
+#   #mr-covered <pkg> <issue> <status> <current> <target>
+#                               one row per covered package
 #   #mr-held <pkg> <issue>      the package must not move: still pending
 #   #mr-applied <pkg> <issue>   the payload was written into aur/<pkg>
 #
@@ -508,8 +512,8 @@ apply_live() {
   # that.  Two live requests for the same version are fine as long as their
   # selections are disjoint: they never meet in one tree, and each package
   # still carries one diff.
-  local pkg cur tgt cur_base tgt_base moving r_ver r_state r_next num
-  local -A known=() req_of=() hold_of=() apply_of=() pkgs_of=()
+  local pkg cur tgt cur_base tgt_base moving r_ver r_state r_next num status
+  local -A known=() req_of=() hold_of=() apply_of=() pkgs_of=() status_of=()
   while read -r pkg _cur _tgt; do
     [ -n "$pkg" ] || continue
     known["$pkg"]=1
@@ -537,6 +541,7 @@ apply_live() {
     r_next=$(jq -r '.next_update' "$dir/parsed-$num.json")
 
     if grep -qxF -- "$pkg" "$dir/applied-$num.txt"; then
+      status_of[$pkg]=already-applied
       continue
     fi
 
@@ -544,11 +549,13 @@ apply_live() {
     # rewrite a released version, and keeping it as a gate would hold the
     # package forever for a version it can never visit again.
     if [ "$(vercmp "$cur_base" "$r_ver")" -gt 0 ]; then
+      status_of[$pkg]=not-applicable
       warn "#$num targets v$r_ver but $pkg already publishes v$cur: not applied (no backport), and it no longer gates $pkg -- close it or re-anchor it"
       continue
     fi
     # Not due yet: the run does not reach the request's version.
     if [ "$(vercmp "$tgt_base" "$r_ver")" -lt 0 ]; then
+      status_of[$pkg]=not-due
       note "#$num: $pkg is not due yet (target v$tgt < v$r_ver)"
       continue
     fi
@@ -556,20 +563,38 @@ apply_live() {
     if $moving; then
       if [ "$r_state" = "ready" ]; then
         apply_of["$pkg"]=$num
+        status_of[$pkg]=ready
       else
         # The version must not ship without the change the pending request
         # stands for.
         hold_of["$pkg"]=$num
+        status_of[$pkg]=held
         warn "$pkg is held at v$cur: mod request #$num targets a version it is not written as ready for (write it or close it)"
       fi
     elif [ "$r_state" = "ready" ] && [ "$r_next" != "true" ]; then
       apply_of["$pkg"]=$num
+      status_of[$pkg]=ready
     elif [ "$r_state" = "ready" ]; then
+      status_of[$pkg]=next-update
       note "#$num: $pkg already publishes v$cur and next_update is ticked, so this version is left alone"
+    else
+      status_of[$pkg]=pending
     fi
   done < "$versions"
 
   # --- report the decisions, then hand each request its packages ----------
+  for num in "${live[@]}"; do
+    r_ver=$(jq -r '.target_version' "$dir/parsed-$num.json")
+    r_state=$(jq -r '.diff_state' "$dir/parsed-$num.json")
+    r_next=$(jq -r '.next_update' "$dir/parsed-$num.json")
+    printf '#mr-live %s %s %s %s\n' "$num" "$r_ver" "$r_state" "$r_next"
+    while IFS= read -r pkg; do
+      [ -n "$pkg" ] || continue
+      read -r _ cur tgt < <(awk -v p="$pkg" '$1 == p {print $1, $2, $3; exit}' "$versions")
+      status=${status_of[$pkg]:-pending}
+      printf '#mr-covered %s %s %s %s %s\n' "$pkg" "$num" "$status" "$cur" "$tgt"
+    done < "$dir/covered-$num.txt"
+  done
   while read -r pkg _cur _tgt; do
     [ -n "$pkg" ] || continue
     if [ -n "${hold_of[$pkg]:-}" ]; then

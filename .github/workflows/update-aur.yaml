@@ -306,10 +306,23 @@ jobs:
           fi
           cat "$report"
 
-          # #mr-body / #mr-held / #mr-applied, one per line.
+          # Machine-readable request and package outcomes from the applier.
           declare -A mr_issue_of=() mr_held_of=() mr_hash_of=()
+          declare -A mr_live_version=()
+          declare -A mr_pkg_issue=() mr_pkg_status=() mr_pkg_current=() mr_pkg_target=()
           while IFS= read -r line; do
             case "$line" in
+              '#mr-live '*)
+                read -r _ num ver _state _next <<< "${line#\#}"
+                mr_live_version["$num"]=$ver
+                ;;
+              '#mr-covered '*)
+                read -r _ pkg num status cur tgt <<< "${line#\#}"
+                mr_pkg_issue["$pkg"]=$num
+                mr_pkg_status["$pkg"]=$status
+                mr_pkg_current["$pkg"]=$cur
+                mr_pkg_target["$pkg"]=$tgt
+                ;;
               '#mr-body '*)
                 read -r _ num hash <<< "${line#\#}"
                 mr_hash_of["$num"]=$hash
@@ -324,6 +337,14 @@ jobs:
                 ;;
             esac
           done < "$report"
+
+          # Preserve the published pkgrel before the update loop edits PKGBUILDs.
+          declare -A pkgrel_current=()
+          for sub in aur/*/; do
+            pkgname=$(sed -n 's/^pkgname=//p' "$sub/PKGBUILD")
+            pkgrel=$(sed -n 's/^pkgrel=//p' "$sub/PKGBUILD")
+            pkgrel_current["$pkgname"]=$pkgrel
+          done
 
           # The commit message and the signed record both come from the body, so
           # re-read it -- and refuse if it is no longer the body the script
@@ -617,48 +638,124 @@ jobs:
             done
           fi
 
-          # --- Leave the verdict on the run --------------------------------
-          # A run that applied nothing is a normal outcome: a request can be
-          # pending, marked next_update, or aimed at a version this run does not
-          # reach -- all green, all with no commit, and the log was the only
-          # place that answer lived.  The step summary and one annotation put it
-          # on the run, which is where the history keeps it.
+          # --- Summarize the package update run -----------------------------
+          # Mod requests affect package updates, but they are only one part of
+          # this workflow. Keep the resolved package versions and overall run
+          # outcome as the summary's main section; report request details below.
           mr_notes="$scratch/mr-notes.txt"
           grep '^apply-mod-request: ' "$report" |
             grep -v '^apply-mod-request: warning: ' > "$mr_notes" || true
           applied_count=${#mr_issue_of[@]}
           held_count=${#mr_held_of[@]}
           {
-            echo "### Mod requests"
+            echo "### AUR package updates"
             echo
-            if [ "$applied_count" -gt 0 ] || [ "$held_count" -gt 0 ]; then
-              echo "| package | version | outcome |"
-              echo "| --- | --- | --- |"
-              while read -r pkg cur _tgt; do
-                if [ -n "${mr_issue_of[$pkg]:-}" ]; then
-                  printf '| %s | %s | applied (#%s) |\n' \
-                    "$pkg" "$cur" "${mr_issue_of[$pkg]}"
-                elif [ -n "${mr_held_of[$pkg]:-}" ]; then
-                  printf '| %s | %s | held -- #%s is not ready |\n' \
-                    "$pkg" "$cur" "${mr_held_of[$pkg]}"
+            echo "| package | current | target | status |"
+            echo "| --- | --- | --- | --- |"
+            while read -r pkg cur tgt; do
+              current_rel=${pkgrel_current[$pkg]}
+              target_rel=$current_rel
+              if [ -n "${mr_held_of[$pkg]:-}" ]; then
+                result="held (mod request #${mr_held_of[$pkg]} not ready)"
+              elif [ "$tgt" != "$cur" ]; then
+                target_rel=1
+                if [ "$dry_run" = "true" ]; then
+                  result="previewed"
+                else
+                  result="updated"
                 fi
-              done < /tmp/aur-targets.txt
-              echo
-            fi
-            if [ "$applied_count" -eq 0 ] && [ "$held_count" -eq 0 ]; then
-              echo "Nothing applied this run."
-            elif [ "$held_count" -eq 0 ]; then
-              echo "Applied $applied_count package(s)."
+              elif [ "$force" = "true" ]; then
+                target_rel=$((current_rel + 1))
+                if [ "$dry_run" = "true" ]; then
+                  result="hash refresh previewed"
+                else
+                  result="hashes refreshed"
+                fi
+              elif [ -n "${mr_issue_of[$pkg]:-}" ]; then
+                target_rel=$((current_rel + 1))
+                if [ "$dry_run" = "true" ]; then
+                  result="previewed"
+                else
+                  result="updated"
+                fi
+              else
+                result="up to date"
+              fi
+              if [ "$result" != "up to date" ]; then
+                printf '| %s | %s-%s | %s-%s | %s |\n' \
+                  "$pkg" "$cur" "$current_rel" "$tgt" "$target_rel" "$result"
+              fi
+            done < /tmp/aur-targets.txt
+            echo
+            if [ "$worked" = "true" ]; then
+              echo "AUR package changes were committed and pushed."
             else
-              echo "Applied $applied_count package(s), held $held_count."
-            fi
-            if [ "$worked" != "true" ]; then
-              echo
-              echo "No commit was made this run."
+              echo "No package changes were committed."
             fi
             if [ "$dry_run" = "true" ]; then
+              echo "Dry run: changes were previewed; nothing was pushed or recorded."
+            fi
+            echo
+            echo "### Mod requests"
+            echo
+            mapfile -t mr_live_numbers < <(printf '%s\n' "${!mr_live_version[@]}" | sort -n)
+            for num in "${mr_live_numbers[@]}"; do
+              echo "#### #$num (target v${mr_live_version[$num]})"
               echo
-              echo "Dry run: nothing was pushed or recorded."
+              echo "| package | current version | target version | status |"
+              echo "| --- | --- | --- | --- |"
+              while read -r pkg _current _target; do
+                [ "${mr_pkg_issue[$pkg]:-}" = "$num" ] || continue
+                cur=${mr_pkg_current[$pkg]}
+                tgt=${mr_pkg_target[$pkg]}
+                current_rel=${pkgrel_current[$pkg]}
+                target_rel=$current_rel
+                case "${mr_pkg_status[$pkg]}" in
+                  ready)
+                    if [ "$tgt" != "$cur" ]; then
+                      target_rel=1
+                      if [ "$dry_run" = "true" ]; then
+                        status="previewed"
+                      else
+                        status="applied"
+                      fi
+                    elif [ "$dry_run" = "true" ]; then
+                      target_rel=$((current_rel + 1))
+                      status="previewed"
+                    else
+                      target_rel=$((current_rel + 1))
+                      status="applied"
+                    fi
+                    ;;
+                  already-applied) status="already applied" ;;
+                  held) status="held (request not ready)" ;;
+                  not-due)
+                    # The request's destination is still ahead of this run.
+                    # Show that destination, rather than repeating the published
+                    # version from the approval run's folded target vector.
+                    tgt=${mr_live_version[$num]}
+                    target_rel=1
+                    status="not due yet"
+                    ;;
+                  next-update) status="deferred (next_update)" ;;
+                  not-applicable) status="not applicable (published version is newer)" ;;
+                  pending) status="pending" ;;
+                  *) status="${mr_pkg_status[$pkg]}" ;;
+                esac
+                if [ "$tgt" != "$cur" ] && [ "${mr_pkg_status[$pkg]}" = "already-applied" ]; then
+                  target_rel=1
+                fi
+                printf '| %s | %s-%s | %s-%s | %s |\n' \
+                  "$pkg" "$cur" "$current_rel" "$tgt" "$target_rel" "$status"
+              done < /tmp/aur-targets.txt
+              echo
+            done
+            if [ "$applied_count" -eq 0 ] && [ "$held_count" -eq 0 ]; then
+              echo "No mod request changes applied or held a package."
+            elif [ "$dry_run" = "true" ]; then
+              echo "Previewed $applied_count package(s); held $held_count package(s)."
+            else
+              echo "Applied $applied_count package(s); held $held_count package(s)."
             fi
             if [ -s "$mr_notes" ]; then
               echo
