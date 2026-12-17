@@ -178,7 +178,7 @@ Non-negotiables (the skill has the full list):
   together and needs a diff for each of them.
 - An approval binds what CI acts on and what lands in AUR: the three selections,
   `target_version`, `next_update`, `diff_state`, `supersedes`, and every payload
-  (diff + message). `summary` and `evidence` are outside the hash and may be
+  (diff + message). `description` and `evidence` are outside the hash and may be
   edited without re-approval — they are never applied anywhere.
 - No backport: a consequence of AUR's single branch (see AUR remoteness), not a
   policy here — the only tip that exists is the current one, so a change can
@@ -201,7 +201,7 @@ Non-negotiables (the skill has the full list):
 - The record is one comment per issue, rewritten once per run that applies
   changes to it: an HTML comment on the first line carrying the record's data and
   its SSH signature, one visible progress line under it (the target base
-  version), then the whole selection as a tasklist — the summary names the base,
+  version), then the whole selection as a tasklist — the progress line names the base,
   so an applied row carries the full version it landed in and an unapplied row
   carries none:
   ``<!-- mr-applied: {…} -->``, ``**Applied at v1.20.0** — 1 of 2 packages``,
@@ -261,7 +261,7 @@ Non-negotiables (the skill has the full list):
   in place, so a missing write silently breaks the replacement path.
 - A request is also bounded by what an issue can hold: the body must fit in
   GitHub's 65536-character limit (`check`/`render` refuse anything larger) and
-  `summary`/`evidence` must not contain a line starting with `### ` or a 4+
+  `description`/`evidence` must not contain a line starting with `### ` or a 4+
   backtick fence, which would split or swallow the sections after it.
 - "No backport" is a CI obligation, not something the offline gate can see: a
   request whose `target_version` is below what a package already publishes must

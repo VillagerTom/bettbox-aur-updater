@@ -42,7 +42,7 @@ normal version / PEP 440 的 release segment——`1.19.9pre1` 的发行版本�
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `supersedes` | issue 编号 | 仅当本请求取代一个同版本、已有 applied record 的旧请求时填，如 `#12`；否则留空 |
-| `summary` | 单行 | 改动目的 |
+| `Description` | 多行 | 改动目的与背景 |
 | `target_version` | 发行版本号 | 这次改动适配的发行版本号；门禁阈值。随下一个发行版本号生效的请求填当前最新正式版的发行版本号 z+1（`1.19.8` → `1.19.9`），不预测上游的实际值 |
 | `next_update` | 复选框 | 只在 `target_version` 与包已发布的发行版本号相同时可勾。不勾：改动立刻落到那个已发布版本；勾上：等该包下一次版本变动再应用。z+1 锚定的请求不勾 |
 | `type` | 多选 `source` / `bin` | 源码构建 / 预编译二进制 |
@@ -72,7 +72,7 @@ issue 重新判定，不保存计划。
 没被解析出来的包、以及 `pending` 状态下的所有包，该段留空即可。
 
 **哈希只覆盖会影响结果的部分**：三个维度、`target_version`、`next_update`、`diff_state`、`supersedes`，
-以及每包的 diff 与 `message`。`summary` 与 `evidence` 不进哈希，改错字不需要重新 approve；任何改变 AUR
+以及每包的 diff 与 `message`。`Description` 与 `evidence` 不进哈希，改错字不需要重新 approve；任何改变 AUR
 内容的修改都要重新 approve。
 
 ## 流程 A：改动尚未确定（先占位）
@@ -84,7 +84,7 @@ issue 重新判定，不保存计划。
 # 1. 写数据文件（payload 留空）
 cat > /tmp/mr.json <<'JSON'
 {
-  "summary": "上游 PR #159 把构建逻辑并入 setup.dart",
+  "description": "上游 PR #159 把构建逻辑并入 setup.dart\n\n打包需要同步调整构建入口。",
   "target_version": "1.19.9",
   "type": ["source"],
   "variant": ["common", "compatible"],
@@ -141,7 +141,7 @@ issue 格式上不把它拆成 title / body。
 ```json
 {
   "supersedes": "#12",
-  "summary": "适配上游 setup.dart --build-only",
+  "description": "适配上游 setup.dart --build-only",
   "target_version": "1.19.9",
   "type": ["source"],
   "variant": ["common"],
@@ -169,7 +169,7 @@ python3 "$S" render -d /tmp/mr.json > /tmp/mr.md
 python3 "$S" check -f /tmp/mr.md          # 必过；失败不要发
 
 # 发布前把 /tmp/mr.md 交给用户预览（字段、每包 diff 与 message），确认后再执行
-gh issue create --title "[mod] <summary>" --body-file /tmp/mr.md
+gh issue create --title "[mod] <short title>" --body-file /tmp/mr.md
 ```
 
 预览是发布前的最后一道人工关口：`check` 只保证结构合法，用户看的是改动本身是否就是他想要的。
@@ -301,5 +301,5 @@ python3 scripts/mod-request.py \
   后的正文并明确同意；预览不是可选的收尾，而是发布前的最后一步。
 - 常见失败：`target_version` 带了 `pre` 后缀；
   `payload` 缺包或多包（选了没写、写了没选）；diff 改了 `pkgver`/`pkgrel`；
-  `message` 缺失或以空行开头；内容里出现 4 个以上反引号的行；`summary`/`evidence` 里出现行首
+  `message` 缺失或以空行开头；内容里出现 4 个以上反引号的行；`Description`/`evidence` 里出现行首
   `### `（会把正文切成两段）；正文超过 65536 字符（GitHub 上限，diff 大时要拆成两条请求）。

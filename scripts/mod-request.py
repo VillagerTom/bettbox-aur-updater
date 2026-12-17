@@ -10,7 +10,7 @@ anywhere else -- a second implementation is a silent drift bug.
 Body layout (top-level headings are the Issue Form field labels, in form order):
 
     ### supersedes          issue this request replaces, if any (#12)
-    ### summary
+    ### Description
     ### target_version
     ### next_update          checkboxes, lone option: ticked = hold it back
     ### type                 dropdown, multi-select: source | bin
@@ -47,7 +47,7 @@ does not move that package's version.
 The hash used for approvals is not the hash of the markdown: `hash` parses the
 body first and then sha256s a canonical projection of the fields CI consumes
 (`BOUND_FIELDS`: the selections, `target_version`, `next_update`, `diff_state`,
-`supersedes`, and each payload's diff + message).  `summary` and `evidence` are
+`supersedes`, and each payload's diff + message).  `description` and `evidence` are
 outside it on purpose -- they are the reviewer's context, and editing them must
 not silently invalidate a pin that still describes the same work.
 
@@ -128,7 +128,7 @@ SCALAR_FIELDS = [
     # it, and `supersedes` is where that is said out loud.  It is a claim, not a
     # permission: the approval gate and CI check it with `supersede`.
     {"id": "supersedes", "label": "supersedes", "type": "input"},
-    {"id": "summary", "label": "summary", "type": "input"},
+    {"id": "description", "label": "Description", "type": "textarea"},
     {"id": "target_version", "label": "target_version", "type": "input"},
     {"id": "next_update", "label": "next_update", "type": "checkboxes",
      "options": [NEXT_UPDATE_OPTION]},
@@ -189,7 +189,7 @@ BULLET = re.compile(r"^\s*-\s*(?!\[)(.+?)\s*$")
 CHECKBOX = re.compile(r"^\s*-\s*\[([ xX])\]\s*(.+?)\s*$")
 TARGET_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 # What a package actually publishes after an application: pkgver-pkgrel, e.g.
-# "1.20.0pre1-2".  The release version is in the record's summary line; this is
+# "1.20.0pre1-2".  The release version is in the record's progress line; this is
 # the exact build the change landed in.
 PKG_FULL = re.compile(r"^\d[0-9A-Za-z._+]*-\d+$")
 PKGVER_LINE = re.compile(r"^[+-](pkgver|pkgrel)=")
@@ -471,7 +471,7 @@ def parse(text: str, packages: list[str] | None = None) -> dict:
 # The hash is over parsed data, not over markdown: whitespace, section order and
 # how a reference was typed cannot change it.  It is then narrowed to the fields
 # that actually do something -- an approval binds what CI reads and what lands in
-# AUR, not the prose around it.  `summary` and `evidence` are for the reader; no
+# AUR, not the prose around it.  `description` and `evidence` are for the reader; no
 # consumer writes them anywhere, so fixing a typo there should not cost a new
 # approval.  Everything listed below either instructs CI (`supersedes`,
 # `target_version`, `next_update`, the three selections, `diff_state`) or is the
@@ -613,17 +613,15 @@ def validate(data: dict, packages: list[str]) -> list[str]:
     if ref is not None and not (isinstance(ref, str) and ISSUE_REF.match(ref)):
         errs.append(f"supersedes must be an issue number like #12, got {ref!r}")
 
-    summary = data.get("summary") or ""
-    if not summary:
-        errs.append("summary is empty")
-    elif "\n" in summary:
-        errs.append("summary must be a single line")
+    description = data.get("description") or ""
+    if not description:
+        errs.append("description is empty")
 
     # Unfenced fields are markdown: a line starting with `### ` would be read as
     # the next section, and a 4+ backtick line would swallow every section after
     # it.  The body would then parse as a different request (or not at all), so
     # reject it where the data is written, not after it is filed.
-    for field in ("summary", "evidence"):
+    for field in ("description", "evidence"):
         text = data.get(field) or ""
         if SECTION_LINE.search(text):
             errs.append(
@@ -1045,7 +1043,7 @@ def record_comment(payload: dict, covered: list[str]) -> str:
     signed `applied` field names them, so the rendering cannot drift from the
     credential: rewriting one without re-signing the other is refused.
 
-    The summary line carries the release version the request targets; an applied
+    The progress line carries the release version the request targets; an applied
     row adds the full version it landed in (`1.20.0pre1-2`), because the two
     channels reach that release version as different builds and only one of them
     has been applied at a time.  An unapplied row names no version at all --

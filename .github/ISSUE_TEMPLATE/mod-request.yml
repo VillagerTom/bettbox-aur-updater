@@ -19,7 +19,7 @@ body:
         - `ready` 时**只填受影响的包**的 payload，其余留空。
         - 只有「取代一个已经部分应用的旧请求」时才填 `supersedes`（旧请求的 issue 编号），
           其余留空；它不是权限声明，仓库会自己核对取代关系。
-        - 表单里的标签（`summary`、`target_version`、`type` …）是机器读取用的键名，
+        - 表单里的标签（`Description`、`target_version`、`type` …）是机器读取用的键名，
           请不要在 Web 界面里改名。
 
   - type: input
@@ -29,12 +29,15 @@ body:
       description: 仅当本请求取代一个同版本、已部分应用（已有 CI 贴的 applied record）的旧请求时填写，否则留空
       placeholder: "#12"
 
-  - type: input
-    id: summary
+  - type: textarea
+    id: description
     attributes:
-      label: summary
-      description: 一句话说明这个改动解决什么问题
-      placeholder: "上游 PR #159 已合并：构建逻辑并入 setup.dart，打包需相应调整"
+      label: Description
+      description: 说明这个改动解决什么问题；可分段填写
+      placeholder: |
+        上游 PR #159 已合并：构建逻辑并入 setup.dart，打包需相应调整。
+
+        可补充背景和影响范围。
     validations:
       required: true
 

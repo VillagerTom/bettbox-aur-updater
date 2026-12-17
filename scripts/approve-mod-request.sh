@@ -26,7 +26,7 @@
 # hash of the live body and only applies when the newest pin from a maintainer
 # matches. The hash covers the fields CI reads and the payloads it applies (see
 # BOUND_FIELDS in mod-request.py); editing any of those voids the approval,
-# while the free-text `summary` and `evidence` do not.
+# while the free-text `description` and `evidence` do not.
 #
 # Step 3 is a gate, not a guarantee: it runs in one clone and cannot be atomic,
 # so `update-aur` maps each package to its one live request on the strength of
@@ -275,7 +275,7 @@ reopen_rolled_back() {
 marker="<!-- mr-approved sha256=$hash -->"
 comment="$marker
 
-Approved (sha256 \`${hash:0:12}…\`). Editing any field except \`summary\` and
+Approved (sha256 \`${hash:0:12}…\`). Editing any field except \`Description\` and
 \`evidence\` breaks the hash and voids this approval."
 
 if [ "$dry_run" -eq 1 ]; then
