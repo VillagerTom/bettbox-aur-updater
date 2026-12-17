@@ -19,13 +19,13 @@ body:
         - `ready` 时**只填受影响的包**的 payload，其余留空。
         - 只有「取代一个已经部分应用的旧请求」时才填 `supersedes`（旧请求的 issue 编号），
           其余留空；它不是权限声明，仓库会自己核对取代关系。
-        - 表单里的标签（`Description`、`target_version`、`type` …）是机器读取用的键名，
+        - 表单里的字段 ID（`description`、`target_version`、`type` …）是机器读取用的键名；页面标签统一使用首字母大写，
           请不要在 Web 界面里改名。
 
   - type: input
     id: supersedes
     attributes:
-      label: supersedes
+      label: Supersedes
       description: 仅当本请求取代一个同版本、已部分应用（已有 CI 贴的 applied record）的旧请求时填写，否则留空
       placeholder: "#12"
 
@@ -44,7 +44,7 @@ body:
   - type: input
     id: target_version
     attributes:
-      label: target_version
+      label: Target version
       description: 本次改动适配的发行版本号，形如 1.20.0（不带 -pre/-test 后缀）；不得低于任何受影响包当前已发布的发行版本号，否则请求不能通过审批。若这条请求随下一个发行版本号生效，一律填当前最新正式版的发行版本号 z+1（已发布 1.19.8 → 填 1.19.9）——不必预测上游下一个发行版本号的实际值，上游跳到 1.20.0 也照样命中
       placeholder: "1.20.0"
     validations:
@@ -61,7 +61,7 @@ body:
   - type: dropdown
     id: type
     attributes:
-      label: type
+      label: Type
       description: source = 源码构建；bin = 预编译二进制。可多选
       multiple: true
       options:
@@ -73,7 +73,7 @@ body:
   - type: dropdown
     id: variant
     attributes:
-      label: variant
+      label: Variant
       description: common = 常规构建；compatible = GOAMD64=v1 兼容构建。可多选
       multiple: true
       options:
@@ -85,7 +85,7 @@ body:
   - type: dropdown
     id: edition
     attributes:
-      label: edition
+      label: Edition
       description: standard = 常规版；lite = 轻量版（bettbox-lite… 8 个包）。可多选
       multiple: true
       options:
@@ -97,7 +97,7 @@ body:
   - type: dropdown
     id: diff_state
     attributes:
-      label: diff_state
+      label: Diff state
       description: pending = 改动尚未确定，阻止受影响的包越过目标发行版本号；ready = 下面的 payload 已经写好
       options:
         - pending
@@ -108,7 +108,7 @@ body:
   - type: textarea
     id: evidence
     attributes:
-      label: evidence
+      label: Evidence
       description: 你本地验证过什么，方便 reviewer 复核：构建结论、装包手测结果，或相关日志
       placeholder: |
         makepkg 通过；装包后启动正常
@@ -118,7 +118,7 @@ body:
   - type: textarea
     id: payload-bettbox
     attributes:
-      label: "payload: bettbox"
+      label: "Payload: bettbox"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -136,7 +136,7 @@ body:
   - type: textarea
     id: payload-bettbox-bin
     attributes:
-      label: "payload: bettbox-bin"
+      label: "Payload: bettbox-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -154,7 +154,7 @@ body:
   - type: textarea
     id: payload-bettbox-compatible
     attributes:
-      label: "payload: bettbox-compatible"
+      label: "Payload: bettbox-compatible"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -172,7 +172,7 @@ body:
   - type: textarea
     id: payload-bettbox-compatible-bin
     attributes:
-      label: "payload: bettbox-compatible-bin"
+      label: "Payload: bettbox-compatible-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -190,7 +190,7 @@ body:
   - type: textarea
     id: payload-bettbox-compatible-pre
     attributes:
-      label: "payload: bettbox-compatible-pre"
+      label: "Payload: bettbox-compatible-pre"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -208,7 +208,7 @@ body:
   - type: textarea
     id: payload-bettbox-compatible-pre-bin
     attributes:
-      label: "payload: bettbox-compatible-pre-bin"
+      label: "Payload: bettbox-compatible-pre-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -226,7 +226,7 @@ body:
   - type: textarea
     id: payload-bettbox-pre
     attributes:
-      label: "payload: bettbox-pre"
+      label: "Payload: bettbox-pre"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -244,7 +244,7 @@ body:
   - type: textarea
     id: payload-bettbox-pre-bin
     attributes:
-      label: "payload: bettbox-pre-bin"
+      label: "Payload: bettbox-pre-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -262,7 +262,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite
     attributes:
-      label: "payload: bettbox-lite"
+      label: "Payload: bettbox-lite"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -280,7 +280,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-bin
     attributes:
-      label: "payload: bettbox-lite-bin"
+      label: "Payload: bettbox-lite-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -298,7 +298,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-compatible
     attributes:
-      label: "payload: bettbox-lite-compatible"
+      label: "Payload: bettbox-lite-compatible"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -316,7 +316,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-compatible-bin
     attributes:
-      label: "payload: bettbox-lite-compatible-bin"
+      label: "Payload: bettbox-lite-compatible-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -334,7 +334,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-compatible-pre
     attributes:
-      label: "payload: bettbox-lite-compatible-pre"
+      label: "Payload: bettbox-lite-compatible-pre"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -352,7 +352,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-compatible-pre-bin
     attributes:
-      label: "payload: bettbox-lite-compatible-pre-bin"
+      label: "Payload: bettbox-lite-compatible-pre-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -370,7 +370,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-pre
     attributes:
-      label: "payload: bettbox-lite-pre"
+      label: "Payload: bettbox-lite-pre"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff
@@ -388,7 +388,7 @@ body:
   - type: textarea
     id: payload-bettbox-lite-pre-bin
     attributes:
-      label: "payload: bettbox-lite-pre-bin"
+      label: "Payload: bettbox-lite-pre-bin"
       description: 仅当该包被 type/variant/edition 选中且 diff_state=ready 时填写；两个四反引号代码块，先 diff 后提交信息。diff 使用文本补丁，可改包目录内文件（.SRCINFO、.nvchecker.toml、pkgver/pkgrel、.git 除外），不得创建符号链接或子模块
       placeholder: |
         ````diff

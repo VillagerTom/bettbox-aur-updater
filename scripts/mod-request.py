@@ -9,16 +9,16 @@ anywhere else -- a second implementation is a silent drift bug.
 
 Body layout (top-level headings are the Issue Form field labels, in form order):
 
-    ### supersedes          issue this request replaces, if any (#12)
+    ### Supersedes          issue this request replaces, if any (#12)
     ### Description
-    ### target_version
+    ### Target version
     ### next_update          checkboxes, lone option: ticked = hold it back
-    ### type                 dropdown, multi-select: source | bin
-    ### variant              dropdown, multi-select: common | compatible
-    ### edition              dropdown, multi-select: standard | lite
-    ### diff_state           pending | ready
-    ### evidence
-    ### payload: <pkgname>   one section per package, only when diff_state=ready
+    ### Type                 dropdown, multi-select: source | bin
+    ### Variant              dropdown, multi-select: common | compatible
+    ### Edition              dropdown, multi-select: standard | lite
+    ### Diff state            pending | ready
+    ### Evidence
+    ### Payload: <pkgname>   one section per package, only when diff_state=ready
 
 The package set is *derived*, never listed: the three selections are matched
 against the packages that exist in `aur/*`, and the channel is not selectable --
@@ -27,7 +27,7 @@ applying when its own version reaches `target_version`.  Deriving rather than
 storing the package list keeps the body (and therefore its hash) independent of
 what the repository happens to contain on the day it is parsed.
 
-Each `payload: <pkgname>` section carries exactly two fenced blocks, in order:
+Each `Payload: <pkgname>` section carries exactly two fenced blocks, in order:
 
     ````diff
     <git -C aur/<pkg> diff, package-relative paths>
@@ -127,20 +127,20 @@ SCALAR_FIELDS = [
     # that is already partly applied replaces the old issue rather than editing
     # it, and `supersedes` is where that is said out loud.  It is a claim, not a
     # permission: the approval gate and CI check it with `supersede`.
-    {"id": "supersedes", "label": "supersedes", "type": "input"},
+    {"id": "supersedes", "label": "Supersedes", "type": "input"},
     {"id": "description", "label": "Description", "type": "textarea"},
-    {"id": "target_version", "label": "target_version", "type": "input"},
+    {"id": "target_version", "label": "Target version", "type": "input"},
     {"id": "next_update", "label": "next_update", "type": "checkboxes",
      "options": [NEXT_UPDATE_OPTION]},
-    {"id": "type", "label": "type", "type": "dropdown", "multiple": True,
+    {"id": "type", "label": "Type", "type": "dropdown", "multiple": True,
      "options": ["source", "bin"]},
-    {"id": "variant", "label": "variant", "type": "dropdown", "multiple": True,
+    {"id": "variant", "label": "Variant", "type": "dropdown", "multiple": True,
      "options": ["common", "compatible"]},
-    {"id": "edition", "label": "edition", "type": "dropdown", "multiple": True,
+    {"id": "edition", "label": "Edition", "type": "dropdown", "multiple": True,
      "options": ["standard", "lite"]},
-    {"id": "diff_state", "label": "diff_state", "type": "dropdown",
+    {"id": "diff_state", "label": "Diff state", "type": "dropdown",
      "options": ["pending", "ready"]},
-    {"id": "evidence", "label": "evidence", "type": "textarea"},
+    {"id": "evidence", "label": "Evidence", "type": "textarea"},
 ]
 SCALAR_LABELS = {f["label"] for f in SCALAR_FIELDS}
 
@@ -160,7 +160,7 @@ PKG_NAME = re.compile(
 )
 DIM_DEFAULTS = {"type": "source", "variant": "common", "edition": "standard"}
 
-PAYLOAD_PREFIX = "payload: "
+PAYLOAD_PREFIX = "Payload: "
 
 
 def package_order(pkg: str) -> tuple[int, str]:
@@ -175,7 +175,7 @@ def package_order(pkg: str) -> tuple[int, str]:
 
 
 def payload_label(pkg: str) -> str:
-    return PAYLOAD_PREFIX + pkg
+    return "Payload: " + pkg
 
 
 def payload_id(pkg: str) -> str:
@@ -356,7 +356,7 @@ def dim_values(lines: list[str]) -> list[str]:
 
     GitHub writes a multi-select as a bullet list:
 
-        ### type
+        ### Type
 
         - source
         - bin
@@ -414,7 +414,7 @@ def parse(text: str, packages: list[str] | None = None) -> dict:
         if label.startswith(PAYLOAD_PREFIX):
             pkg = label[len(PAYLOAD_PREFIX):].strip()
             if not pkg:
-                die("payload section without a package name: '### payload: '")
+                die("payload section without a package name: '### Payload: '")
             if packages is not None and pkg not in packages:
                 die(f"payload section for unknown package '{pkg}' (known: {', '.join(packages)})")
             if pkg in payload_lines:
@@ -856,7 +856,7 @@ def read_target(text: str) -> str:
     the open requests has to survive it.
     """
     for label, lines in scan_sections(text.split("\n")):
-        if label == "target_version":
+        if label == "Target version":
             value = "\n".join(lines).strip()
             return "" if value == NO_RESPONSE else value
     return ""

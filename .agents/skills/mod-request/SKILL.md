@@ -43,14 +43,14 @@ normal version / PEP 440 的 release segment——`1.19.9pre1` 的发行版本�
 |---|---|---|
 | `supersedes` | issue 编号 | 仅当本请求取代一个同版本、已有 applied record 的旧请求时填，如 `#12`；否则留空 |
 | `Description` | 多行 | 改动目的与背景 |
-| `target_version` | 发行版本号 | 这次改动适配的发行版本号；门禁阈值。随下一个发行版本号生效的请求填当前最新正式版的发行版本号 z+1（`1.19.8` → `1.19.9`），不预测上游的实际值 |
+| `Target version` | 发行版本号 | 这次改动适配的发行版本号；门禁阈值。随下一个发行版本号生效的请求填当前最新正式版的发行版本号 z+1（`1.19.8` → `1.19.9`），不预测上游的实际值 |
 | `next_update` | 复选框 | 只在 `target_version` 与包已发布的发行版本号相同时可勾。不勾：改动立刻落到那个已发布版本；勾上：等该包下一次版本变动再应用。z+1 锚定的请求不勾 |
-| `type` | 多选 `source` / `bin` | 源码构建 / 预编译二进制 |
-| `variant` | 多选 `common` / `compatible` | 常规构建 / `GOAMD64=v1` 兼容构建 |
-| `edition` | 多选 `standard` / `lite` | 常规版 / 轻量版（`bettbox-lite…` 8 个包） |
-| `diff_state` | `pending` / `ready` | `pending` 只参与门禁，不携带 diff |
-| `evidence` | 自由文本 | 本地验证证据，CI 读不到，只记录 |
-| `payload: <pkg>` | 每包一段 | 该包的 diff + `message`；仅 `ready` 时非空 |
+| `Type` | 多选 `source` / `bin` | 源码构建 / 预编译二进制 |
+| `Variant` | 多选 `common` / `compatible` | 常规构建 / `GOAMD64=v1` 兼容构建 |
+| `Edition` | 多选 `standard` / `lite` | 常规版 / 轻量版（`bettbox-lite…` 8 个包） |
+| `Diff state` | `pending` / `ready` | `pending` 只参与门禁，不携带 diff |
+| `Evidence` | 自由文本 | 本地验证证据，CI 读不到，只记录 |
+| `Payload: <pkg>` | 每包一段 | 该包的 diff + `message`；仅 `ready` 时非空 |
 
 **包不直接列出来**，由三个维度按 `aur/*` 里实际存在的包解析：`bettbox[-lite][-compatible][-pre][-bin]`。
 通道不在维度里——一选就是 stable 与 pre 两个孪生包，各自到达 `target_version` 时生效。所以选
@@ -68,7 +68,7 @@ normal version / PEP 440 的 release segment——`1.19.9pre1` 的发行版本�
 anchor，于是等版本变动的那次运行。批准只表示许可，落不落地由运行时的版本状态决定——CI 每次运行都从
 issue 重新判定，不保存计划。
 
-正文里**每个包一段** `### payload: <pkgname>`，段内两个四反引号代码块（先 `diff` 后 `text`）。
+正文里**每个包一段** `### Payload: <pkgname>`，段内两个四反引号代码块（先 `diff` 后 `text`）。
 没被解析出来的包、以及 `pending` 状态下的所有包，该段留空即可。
 
 **哈希只覆盖会影响结果的部分**：三个维度、`target_version`、`next_update`、`diff_state`、`supersedes`，
