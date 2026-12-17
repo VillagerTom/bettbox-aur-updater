@@ -650,8 +650,7 @@ jobs:
           {
             echo "### AUR package updates"
             echo
-            echo "| package | current | target | status |"
-            echo "| --- | --- | --- | --- |"
+            package_row_count=0
             while read -r pkg cur tgt; do
               current_rel=${pkgrel_current[$pkg]}
               target_rel=$current_rel
@@ -682,11 +681,20 @@ jobs:
                 result="up to date"
               fi
               if [ "$result" != "up to date" ]; then
+                if [ "$package_row_count" -eq 0 ]; then
+                  echo "| package | current | target | status |"
+                  echo "| --- | --- | --- | --- |"
+                fi
                 printf '| %s | %s-%s | %s-%s | %s |\n' \
                   "$pkg" "$cur" "$current_rel" "$tgt" "$target_rel" "$result"
+                package_row_count=$((package_row_count + 1))
               fi
             done < /tmp/aur-targets.txt
             echo
+            if [ "$package_row_count" -eq 0 ]; then
+              echo "No package updates to report."
+              echo
+            fi
             if [ "$worked" = "true" ]; then
               echo "AUR package changes were committed and pushed."
             else
@@ -698,7 +706,14 @@ jobs:
             echo
             echo "### Mod requests"
             echo
-            mapfile -t mr_live_numbers < <(printf '%s\n' "${!mr_live_version[@]}" | sort -n)
+            mr_live_numbers=()
+            if [ "${#mr_live_version[@]}" -gt 0 ]; then
+              mapfile -t mr_live_numbers < <(printf '%s\n' "${!mr_live_version[@]}" | sort -n)
+            fi
+            if [ "${#mr_live_numbers[@]}" -eq 0 ]; then
+              echo "No active mod requests."
+              echo
+            fi
             for num in "${mr_live_numbers[@]}"; do
               echo "#### #$num (target v${mr_live_version[$num]})"
               echo
@@ -750,12 +765,14 @@ jobs:
               done < /tmp/aur-targets.txt
               echo
             done
-            if [ "$applied_count" -eq 0 ] && [ "$held_count" -eq 0 ]; then
-              echo "No mod request changes applied or held a package."
-            elif [ "$dry_run" = "true" ]; then
-              echo "Previewed $applied_count package(s); held $held_count package(s)."
-            else
-              echo "Applied $applied_count package(s); held $held_count package(s)."
+            if [ "${#mr_live_numbers[@]}" -gt 0 ]; then
+              if [ "$applied_count" -eq 0 ] && [ "$held_count" -eq 0 ]; then
+                echo "No mod request changes applied or held a package."
+              elif [ "$dry_run" = "true" ]; then
+                echo "Previewed $applied_count package(s); held $held_count package(s)."
+              else
+                echo "Applied $applied_count package(s); held $held_count package(s)."
+              fi
             fi
             if [ -s "$mr_notes" ]; then
               echo
